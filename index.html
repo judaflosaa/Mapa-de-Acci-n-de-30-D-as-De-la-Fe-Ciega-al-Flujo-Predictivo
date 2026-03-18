@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa de Acción de 30 Días: Mando Táctico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Tactical Executive (Slate-50 background, Slate-900 text, strategic accent colors: Red-600, Orange-500, Yellow-500, Emerald-600) -->
+    <!-- Application Structure Plan: The SPA is structured as a "Tactical Command Dashboard". It moves away from a linear reading format to an interactive, task-oriented interface. The left sidebar serves as a chronological navigator (Weeks 1-4). The central area dynamically displays the active week's content broken down into actionable cards (Acciones, Retos, Preguntas). The right sidebar features a live "Mission Progress" tracker (Chart.js) that updates as users check off actions and challenges, transforming the static text into a living checklist and reinforcing the report's goal of "moving from estimating to delivering". -->
+    <!-- Visualization & Content Choices: Report Info: The 30-day phased action plan and its tasks. Goal: Track execution and maintain momentum. Viz/Presentation Method: Interactive checklists and a Donut Progress Chart. Interaction: Clicking tasks marks them complete and updates the chart. Justification: A static list is easily ignored; a progress tracker Gamifies the "Assault Map" concept, forcing the user to physically acknowledge completion, aligning with the "Stop starting, start finishing" mantra. Library/Method: Vanilla JS for state/DOM updates, Chart.js for the progress visualization. Confirming NO SVG/Mermaid. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; }
+        .chart-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 300px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            height: 250px; 
+            max-height: 250px; 
+        }
+        @media (min-width: 768px) { 
+            .chart-container { height: 300px; max-height: 300px; max-width: 400px; } 
+        }
+        .task-checkbox:checked + label {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+        .tab-active {
+            border-left-width: 4px;
+            background-color: #f1f5f9;
+        }
+        .tab-inactive {
+            border-left-width: 4px;
+            border-color: transparent;
+        }
+        .tab-inactive:hover {
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-slate-800 selection:text-white pb-12">
+
+    <header class="bg-slate-900 text-white py-8 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl mb-2">🗺️ Mapa de Acción de 30 Días</h1>
+            <h2 class="text-xl text-slate-400 font-medium">De la Fe Ciega al Flujo Predictivo</h2>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8">
+            <h3 class="text-lg font-bold text-slate-900 mb-3 flex items-center">✊ Manifiesto de Trabajo</h3>
+            <p class="text-slate-600 leading-relaxed text-lg border-l-4 border-slate-800 pl-4 italic">
+                "El optimismo no termina proyectos; el flujo sí. Este no es un plan de deseos, es un <strong class="text-slate-900">Mapa de Asalto de 30 días</strong> diseñado para equipos que están cansados de 'estimar' y listos para empezar a 'entregar'. Vamos a dejar de gestionar tickets para empezar a gestionar la velocidad. Si no estás dispuesto a visibilizar lo que duele y a frenar lo que estorba, este mapa no es para ti. <strong class="text-slate-900 uppercase">Stop starting, start finishing.</strong>"
+            </p>
+            <p class="mt-4 text-sm text-slate-500 font-medium">
+                Propósito de la aplicación: Navega por las semanas en el menú inferior. Marca las acciones y retos a medida que los completas en la vida real para monitorizar el progreso de tu transformación hacia la predictibilidad.
+            </p>
+        </div>
+
+        <div class="flex flex-col lg:flex-row gap-8">
+            
+            <nav class="lg:w-1/4 flex flex-col space-y-2" id="nav-container">
+            </nav>
+
+            <main class="lg:w-2/4 flex flex-col space-y-6">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6" id="content-header">
+                </div>
+
+                <div class="space-y-6" id="content-body">
+                </div>
+            </main>
+
+            <aside class="lg:w-1/4 flex flex-col space-y-6">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 sticky top-6">
+                    <h3 class="text-lg font-bold text-slate-900 mb-2 border-b border-slate-100 pb-2">🎯 Progreso de la Misión</h3>
+                    <p class="text-sm text-slate-500 mb-4">Mide tu avance real frente a las tácticas del mapa. Marca las casillas en cada semana.</p>
+                    
+                    <div class="chart-container">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+
+                    <div class="mt-6 text-center">
+                        <span class="text-4xl font-extrabold text-slate-900" id="progress-percentage">0%</span>
+                        <p class="text-xs text-slate-500 uppercase tracking-wide mt-1">Completado</p>
+                    </div>
+
+                    <div class="mt-8 pt-4 border-t border-slate-100 text-center">
+                        <p class="text-sm text-slate-600 mb-3">¿Quieres saber más? Te espero en mi mentoría.</p>
+                        <a href="https://www.linkedin.com/in/juandflorian/" target="_blank" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors w-full">
+                            Hablemos por LinkedIn
+                        </a>
+                    </div>
+                </div>
+            </aside>
+
+        </div>
+    </div>
+
+    <script>
+        const reportData = [
+            {
+                id: 1,
+                weekLabel: "Semana 1",
+                title: "Visibilidad Radical (El Diagnóstico)",
+                quote: "El objetivo no es ver el tablero, es ver la verdad que el tablero oculta.",
+                themeColor: "border-red-600",
+                textColor: "text-red-600",
+                bgColor: "bg-red-50",
+                introText: "Esta sección expone la realidad del trabajo estancado. Tu objetivo aquí es el diagnóstico crudo: hacer visible lo invisible y cuestionar las dinámicas tóxicas del equipo (como la dependencia excesiva de un solo experto).",
+                acciones: [
+                    "Auditoría de Aging (Envejecimiento): Listar cada ítem que supere los 5 días en 'In Progress' o 'Revisión'. Si tiene moho, se expone.",
+                    "Mapeo de Dependencias Externas: Identificar cuántos tickets están detenidos por terceros (Legal, DevOps, Cliente) y marcar su impacto en días perdidos.",
+                    "Desenmascarar al 'Líder Héroe': Identificar cuántas tareas dependen de la aprobación o ejecución de una sola persona senior."
+                ],
+                retos: [
+                    "Misión 'Kill the Zombie': Elige un ticket que lleve 10 días estancado y decidan: o se termina hoy o se descarta del Sprint.",
+                    "Misión 'No more Secret Work': Prohibir cualquier tarea que no esté reflejada físicamente en el tablero (soporte rápido, consultas por Slack, etc.).",
+                    "Misión 'Shadowing': Observa una sesión de revisión y cuenta cuántas veces se dice 'está casi listo' en lugar de 'está terminado'."
+                ],
+                preguntas: [
+                    "¿Estamos gestionando el trabajo o solo estamos gestionando a las personas?",
+                    "¿Cuántos 'falsos terminados' tenemos escondidos bajo la alfombra de la revisión?",
+                    "¿Qué pasaría con el flujo si el 'Héroe' del equipo se fuera de vacaciones mañana?"
+                ]
+            },
+            {
+                id: 2,
+                weekLabel: "Semana 2",
+                title: "Frenar la Hemorragia (Límites WIP)",
+                quote: "Si todo es prioridad, nada es prioridad. Dejemos de ser una fábrica de inicios y seamos una de finales.",
+                themeColor: "border-orange-500",
+                textColor: "text-orange-600",
+                bgColor: "bg-orange-50",
+                introText: "Habiendo visto el caos en la semana 1, esta sección aplica el torniquete. Aquí encontrarás las reglas para detener la sobrecarga de trabajo y forzar al equipo a enfocarse en cerrar tareas.",
+                acciones: [
+                    "Instaurar el Límite WIP Estricto: Fijar un número máximo de tareas por columna (ej. N-1, donde N es el número de personas).",
+                    "Política de 'Enjambre' (Swarming): Si una columna llega a su límite, nadie abre un ticket nuevo; todos ayudan a cerrar lo que ya está ahí.",
+                    "Purga de Backlog Activo: Mover al Icebox (congelador) todo lo que no se va a tocar en las próximas 48 horas para limpiar el ruido visual."
+                ],
+                retos: [
+                    "Misión 'Hands Off': Si terminas tu tarea y el tablero está lleno, ayuda a un compañero en lugar de pedir 'más trabajo' al PO.",
+                    "Misión 'Anti-Multitasking': Identifica a alguien haciendo 3 cosas a la vez y ayúdale a priorizar solo una para el resto del día.",
+                    "Misión 'Clean Up': Asegúrate de que al final del día no queden tickets en 'Doing' sin una actualización real de su estado."
+                ],
+                preguntas: [
+                    "¿Qué nos da más miedo: que alguien esté 'ocioso' o que el proyecto no avance?",
+                    "¿Cuánta energía desperdiciamos saltando de contexto en contexto cada hora?",
+                    "¿Nuestros límites de trabajo están diseñados para nuestra comodidad o para la velocidad del sistema?"
+                ]
+            },
+            {
+                id: 3,
+                weekLabel: "Semana 3",
+                title: "Subordinar el Sistema (Atacar el Cuello de Botella)",
+                quote: "El flujo total del equipo está dictado por el punto más lento. Si ignoras el cuello de botella, ignoras la rentabilidad.",
+                themeColor: "border-yellow-500",
+                textColor: "text-yellow-600",
+                bgColor: "bg-yellow-50",
+                introText: "El flujo está estabilizado, ahora buscamos eficiencia táctica. Esta sección interactiva te guía en la identificación y protección del recurso más limitado de tu equipo para maximizar la entrega de valor.",
+                acciones: [
+                    "Identificar el 'Tambor' (Drum): Localizar la restricción real (un especialista saturado o un entorno de pruebas inestable).",
+                    "Descarga Administrativa: Eliminar el 50% de las reuniones y reportes burocráticos que recaen sobre la restricción identificada.",
+                    "Control de Calidad en la Entrada: Prohibir que entre trabajo al cuello de botella si no cumple con un Definition of Ready (DoR) impecable."
+                ],
+                retos: [
+                    "Misión 'Protección de la Restricción': Durante 4 horas al día, nadie puede interrumpir a la persona que es el cuello de botella.",
+                    "Misión 'Offloading': Encuentra una tarea simple del senior y enséñale a un junior a hacerla hoy mismo.",
+                    "Misión 'Buffer Check': Asegúrate de que el cuello de botella siempre tenga trabajo listo para procesar (que nunca esté parado esperando)."
+                ],
+                preguntas: [
+                    "¿Estamos optimizando el trabajo del experto o estamos explotando su paciencia?",
+                    "¿Qué procesos 'heredados' están asfixiando nuestra capacidad de entrega actual?",
+                    "¿El equipo está ayudando al cuello de botella o solo le está lanzando más leña al fuego?"
+                ]
+            },
+            {
+                id: 4,
+                weekLabel: "Semana 4",
+                title: "Predictibilidad (Dejar de Adivinar)",
+                quote: "La estadística es más honesta que el optimismo. Pasemos de las promesas a las probabilidades.",
+                themeColor: "border-emerald-500",
+                textColor: "text-emerald-600",
+                bgColor: "bg-emerald-50",
+                introText: "El destino final del mapa. Esta sección consolida los cambios anteriores utilizando datos históricos para generar pronósticos fiables. Adiós a las estimaciones emocionales, hola a la certeza matemática.",
+                acciones: [
+                    "Cálculo de Throughput: Contar cuántos tickets terminamos realmente por semana (unidades de valor entregado).",
+                    "Simulación Monte Carlo: Usar los datos históricos para proyectar fechas de entrega con un 85% de probabilidad.",
+                    "Análisis de Desperdicio: Identificar cuánto tiempo del mes se fue en 'reprocesos' (bugs) vs. 'valor nuevo'."
+                ],
+                retos: [
+                    "Misión 'Data vs Opinion': Cada vez que alguien diga 'creo que terminamos el viernes', responde: '¿Qué dicen los datos históricos?'.",
+                    "Misión 'Forecast de Guerrilla': Haz una predicción rápida de entrega para el siguiente hito basada solo en la velocidad de la semana pasada.",
+                    "Misión 'SLA Interno': Acuerda con el equipo un tiempo máximo deseado para que un ticket cruce todo el tablero."
+                ],
+                preguntas: [
+                    "¿Estamos dispuestos a decirle la verdad (incómoda) al cliente basada en datos?",
+                    "¿Qué prefieren nuestros stakeholders: una mentira que les guste o una fecha que podamos cumplir?",
+                    "¿Cómo cambia nuestra confianza cuando dejamos de 'estimar' y empezamos a 'pronosticar'?"
+                ]
+            }
+        ];
+
+        let state = {
+            activeWeekId: 1,
+            tasksState: {}
+        };
+
+        let progressChartInstance = null;
+
+        function init() {
+            reportData.forEach(week => {
+                week.acciones.forEach((_, index) => state.tasksState[`w${week.id}_a${index}`] = false);
+                week.retos.forEach((_, index) => state.tasksState[`w${week.id}_r${index}`] = false);
+            });
+            
+            renderNav();
+            renderContent();
+            initChart();
+            updateChart();
+        }
+
+        function renderNav() {
+            const navContainer = document.getElementById('nav-container');
+            navContainer.innerHTML = '';
+
+            reportData.forEach(week => {
+                const btn = document.createElement('button');
+                const isActive = state.activeWeekId === week.id;
+                
+                btn.className = `w-full text-left px-5 py-4 rounded-r-lg font-semibold transition-all duration-200 flex flex-col ${isActive ? `tab-active ${week.themeColor} text-slate-900` : 'tab-inactive text-slate-500'}`;
+                
+                btn.innerHTML = `
+                    <span class="text-xs uppercase tracking-wider ${isActive ? week.textColor : ''}">${week.weekLabel}</span>
+                    <span class="mt-1">${week.title.split(' (')[0]}</span>
+                `;
+                
+                btn.onclick = () => {
+                    state.activeWeekId = week.id;
+                    renderNav();
+                    renderContent();
+                };
+                
+                navContainer.appendChild(btn);
+            });
+        }
+
+        function renderContent() {
+            const week = reportData.find(w => w.id === state.activeWeekId);
+            if (!week) return;
+
+            const headerContainer = document.getElementById('content-header');
+            headerContainer.innerHTML = `
+                <div class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-4 ${week.bgColor} ${week.textColor} border ${week.themeColor}">
+                    ${week.weekLabel}
+                </div>
+                <h2 class="text-2xl font-extrabold text-slate-900 mb-2">🗓️ ${week.title}</h2>
+                <p class="text-slate-600 mb-4">${week.introText}</p>
+                <div class="bg-slate-50 border-l-4 ${week.themeColor} p-4 rounded-r text-slate-700 italic font-medium">
+                    "${week.quote}"
+                </div>
+            `;
+
+            const bodyContainer = document.getElementById('content-body');
+            bodyContainer.innerHTML = '';
+
+            bodyContainer.appendChild(createSectionCard('⚔️ Acciones Tácticas', week.acciones, 'a', week.id));
+            bodyContainer.appendChild(createSectionCard('🎯 Retos Diarios (Micro-misiones)', week.retos, 'r', week.id));
+            
+            const reflexCard = document.createElement('div');
+            reflexCard.className = 'bg-slate-900 text-white rounded-xl shadow-sm p-6';
+            let reflexHtml = `<h4 class="text-lg font-bold mb-4 flex items-center gap-2">🧠 Preguntas de Reflexión</h4><ul class="space-y-3">`;
+            week.preguntas.forEach(q => {
+                reflexHtml += `<li class="flex items-start gap-3"><span class="text-slate-500 mt-1">?</span><span class="text-slate-300">${q}</span></li>`;
+            });
+            reflexHtml += `</ul>`;
+            reflexCard.innerHTML = reflexHtml;
+            bodyContainer.appendChild(reflexCard);
+        }
+
+        function createSectionCard(title, items, type, weekId) {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl shadow-sm border border-slate-200 p-6';
+            
+            let html = `<h4 class="text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">${title}</h4><div class="space-y-3">`;
+            
+            items.forEach((item, index) => {
+                const taskId = `w${weekId}_${type}${index}`;
+                const isChecked = state.tasksState[taskId];
+                
+                html += `
+                    <div class="flex items-start group">
+                        <div class="flex items-center h-5 mt-1">
+                            <input id="${taskId}" type="checkbox" ${isChecked ? 'checked' : ''} class="task-checkbox w-4 h-4 text-blue-600 bg-slate-100 border-slate-300 rounded focus:ring-blue-500 cursor-pointer transition-colors duration-200">
+                        </div>
+                        <label for="${taskId}" class="ml-3 text-sm font-medium text-slate-700 cursor-pointer group-hover:text-slate-900 transition-colors duration-200 block w-full leading-relaxed">
+                            ${formatText(item)}
+                        </label>
+                    </div>
+                `;
+            });
+            
+            html += `</div>`;
+            card.innerHTML = html;
+
+            card.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    state.tasksState[e.target.id] = e.target.checked;
+                    updateChart();
+                });
+            });
+
+            return card;
+        }
+
+        function formatText(text) {
+            return text.replace(/([A-Z][a-zA-Z\s]+):/g, '<strong>$1:</strong>');
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('progressChart').getContext('2d');
+            progressChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Completado', 'Pendiente'],
+                    datasets: [{
+                        data: [0, 100],
+                        backgroundColor: ['#0f172a', '#e2e8f0'],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ' ' + context.label + ': ' + context.raw + ' Tareas';
+                                }
+                            }
+                        }
+                    },
+                    animation: { animateScale: true, animateRotate: true }
+                }
+            });
+        }
+
+        function updateChart() {
+            const totalTasks = Object.keys(state.tasksState).length;
+            const completedTasks = Object.values(state.tasksState).filter(v => v).length;
+            const pendingTasks = totalTasks - completedTasks;
+            
+            progressChartInstance.data.datasets[0].data = [completedTasks, pendingTasks];
+            progressChartInstance.update();
+
+            const percentage = Math.round((completedTasks / totalTasks) * 100);
+            document.getElementById('progress-percentage').innerText = `${percentage}%`;
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
